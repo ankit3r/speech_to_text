@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
@@ -31,6 +32,41 @@ class SpeechToTextPlugin extends SpeechToTextPlatform {
   web.MediaStream? _suppliedStream;
   int _sourceGeneration = 0;
   bool _usingSuppliedAudio = false;
+  bool _debugCapture = false;
+
+  JSAny _captureConstraints(Set<String> requested) {
+    if (requested.isEmpty) return true.toJS;
+    try {
+      final supported = web.window.navigator.mediaDevices
+          .getSupportedConstraints();
+      final constraints = <String, bool>{
+        for (final key in requested)
+          if (supported.getProperty<JSBoolean?>(key.toJS)?.toDart == true)
+            key: true,
+      };
+      if (_debugCapture) developer.log('Capture preferences: $constraints');
+      // Plain booleans are preferences, never mandatory constraints.
+      if (constraints.isNotEmpty) return constraints.jsify()!;
+    } catch (_) {
+      // An unavailable capability probe must not prevent normal capture.
+    }
+    return true.toJS;
+  }
+
+  void _checkSettings(web.MediaStreamTrack track, Set<String> requested) {
+    if (requested.isEmpty) return;
+    try {
+      final settings = track.getSettings();
+      for (final key in requested) {
+        final value = settings.getProperty<JSAny?>(key.toJS)?.dartify();
+        if (_debugCapture) {
+          developer.log('$key reported: ${value ?? "unknown"}');
+        }
+      }
+    } catch (_) {
+      if (_debugCapture) developer.log('Capture settings unavailable');
+    }
+  }
 
   // Restrict the experiment to recent desktop Chromium. Other engines may
   // silently ignore an additional start() argument; never fall back to mic.
@@ -102,6 +138,7 @@ class SpeechToTextPlugin extends SpeechToTextPlatform {
     debugLogging = false,
     List<SpeechConfigOption>? options,
   }) async {
+    _debugCapture = debugLogging == true;
     if (!supported) {
       var error = SpeechRecognitionError('not supported', true);
       onError?.call(jsonEncode(error.toJson()));
@@ -239,10 +276,17 @@ class SpeechToTextPlugin extends SpeechToTextPlatform {
       return false;
     }
     final generation = _sourceGeneration;
+    final requested = <String>{
+      if (options?.noiseSuppression == true) 'noiseSuppression',
+      if (options?.echoCancellation == true) 'echoCancellation',
+    };
     try {
       final source = await web.window.navigator.mediaDevices
           .getUserMedia(
-            web.MediaStreamConstraints(audio: true.toJS, video: false.toJS),
+            web.MediaStreamConstraints(
+              audio: _captureConstraints(requested),
+              video: false.toJS,
+            ),
           )
           .toDart;
       if (generation != _sourceGeneration) {
@@ -256,6 +300,7 @@ class SpeechToTextPlugin extends SpeechToTextPlatform {
       if (tracks.length != 1 || tracks.single.readyState != 'live') {
         throw StateError('Expected exactly one live audio track');
       }
+      _checkSettings(tracks.single, requested);
       // package:web has only the zero-argument declaration. Chrome's Web
       // Speech API supports the MediaStreamTrack overload on desktop.
       _webSpeech!.callMethod<JSAny?>('start'.toJS, tracks.single);

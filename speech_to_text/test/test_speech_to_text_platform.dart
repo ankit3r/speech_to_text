@@ -77,6 +77,8 @@ class TestSpeechToTextPlatform extends SpeechToTextPlatform {
     cancelInvoked = true;
   }
 
+  SpeechListenOptions? lastOptions;
+
   @override
   Future<bool> listen(
       {String? localeId,
@@ -85,6 +87,7 @@ class TestSpeechToTextPlatform extends SpeechToTextPlatform {
       int listenMode = 0,
       sampleRate = 0,
       SpeechListenOptions? options}) async {
+    lastOptions = options;
     listenInvoked = true;
     listenLocale = localeId;
     if (listenException) {

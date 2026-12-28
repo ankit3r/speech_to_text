@@ -245,7 +245,11 @@ public class SpeechToTextPlugin :
                         call.argument<Int?>("pauseFor")
                     val contextualPhrases =
                         call.argument<List<String>>("contextualPhrases")
-                    startListening(result, localeId, partialResults, listenModeIndex, onDevice, pauseFor, contextualPhrases, call.argument<Boolean>("androidSegmentedSession") == true, call.argument<Boolean>("androidAudioSource") == true )
+                    startListening(result, localeId, partialResults, listenModeIndex, onDevice, pauseFor,
+                        contextualPhrases, call.argument<Boolean>("androidSegmentedSession") == true,
+                        call.argument<Boolean>("androidAudioSource") == true,
+                        call.argument<Boolean>("noiseSuppression") == true,
+                        call.argument<Boolean>("echoCancellation") == true)
                 }
                 "stop" -> stopListening(result)
                 "cancel" -> cancelListening(result)
@@ -333,7 +337,8 @@ public class SpeechToTextPlugin :
 
     private fun startListening(result: Result, languageTag: String, partialResults: Boolean,
                                listenModeIndex: Int, onDevice: Boolean, pauseFor: Int?,
-                               contextualPhrases: List<String>?, segmented: Boolean, suppliedAudio: Boolean) {
+                               contextualPhrases: List<String>?, segmented: Boolean, suppliedAudio: Boolean,
+                               noiseSuppression: Boolean, echoCancellation: Boolean) {
         if (sdkVersionTooLow() || isNotInitialized() || isListening()) {
             result.success(false)
             return
@@ -348,7 +353,9 @@ public class SpeechToTextPlugin :
         closeAudioSource()
         listeningGeneration++
         if (suppliedAudio) {
-            audioSource = try { AudioSourcePump.create() } catch (_: Exception) {
+            audioSource = try {
+                AudioSourcePump.create(noiseSuppression, echoCancellation) { debugLog(it) }
+            } catch (_: Exception) {
                 result.error("audio_source_unavailable", "Could not open microphone audio source", null)
                 return
             }

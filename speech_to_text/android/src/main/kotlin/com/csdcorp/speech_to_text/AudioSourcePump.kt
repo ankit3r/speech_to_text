@@ -4,6 +4,9 @@ import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.AudioEffect
+import android.media.audiofx.NoiseSuppressor
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.system.ErrnoException
@@ -22,10 +25,15 @@ internal class AudioSourcePump private constructor(
     private val closed = AtomicBoolean(false)
     private val recordReleased = AtomicBoolean(false)
 
+    private val effects = CaptureEffects<AudioEffect>(
+        enable = { it.enabled || (it.setEnabled(true) == AudioEffect.SUCCESS && it.enabled) },
+        release = { it.release() },
+    )
+
     companion object {
         const val SAMPLE_RATE = 16000
         @SuppressLint("MissingPermission")
-        fun create(): AudioSourcePump {
+        fun create(noise: Boolean, echo: Boolean, log: (String) -> Unit): AudioSourcePump {
             val min = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             require(min > 0)
             val record = AudioRecord.Builder()
@@ -42,7 +50,20 @@ internal class AudioSourcePump private constructor(
                 pipe = ParcelFileDescriptor.createPipe()
                 val flags = Os.fcntlInt(pipe[1].fileDescriptor, OsConstants.F_GETFL, 0)
                 Os.fcntlInt(pipe[1].fileDescriptor, OsConstants.F_SETFL, flags or OsConstants.O_NONBLOCK)
-                return AudioSourcePump(record, pipe[0], pipe[1])
+                val pump = AudioSourcePump(record, pipe[0], pipe[1])
+                if (noise) {
+                    val enabled = pump.effects.attach({ NoiseSuppressor.isAvailable() }) {
+                        NoiseSuppressor.create(record.audioSessionId)
+                    }
+                    log("NoiseSuppressor enabled=$enabled")
+                }
+                if (echo) {
+                    val enabled = pump.effects.attach({ AcousticEchoCanceler.isAvailable() }) {
+                        AcousticEchoCanceler.create(record.audioSessionId)
+                    }
+                    log("AcousticEchoCanceler enabled=$enabled")
+                }
+                return pump
             } catch (e: Exception) {
                 pipe?.forEach { try { it.close() } catch (_: Exception) {} }
                 record.release(); throw e
@@ -116,6 +137,7 @@ internal class AudioSourcePump private constructor(
     private fun releaseRecord() {
         if (!recordReleased.compareAndSet(false, true)) return
         try { record.stop() } catch (_: Exception) {}
+        effects.close()
         record.release()
     }
 

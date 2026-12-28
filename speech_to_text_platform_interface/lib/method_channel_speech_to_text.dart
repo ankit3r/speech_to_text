@@ -143,6 +143,12 @@ class MethodChannelSpeechToText extends SpeechToTextPlatform {
         options?.preserveExistingAudioSession ?? true;
     if (options?.androidAudioSource == true) {
       listenParams["androidAudioSource"] = true;
+      if (options?.echoCancellation == true) {
+        listenParams["echoCancellation"] = true;
+      }
+      if (options?.noiseSuppression == true) {
+        listenParams["noiseSuppression"] = true;
+      }
     }
     if (options?.androidSegmentedSession == true) {
       listenParams["androidSegmentedSession"] = true;

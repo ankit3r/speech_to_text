@@ -113,10 +113,27 @@ void main() {
           .listen(options: SpeechListenOptions(androidSegmentedSession: true));
       expect(args!['androidSegmentedSession'], isTrue);
       expect(args!.containsKey('androidAudioSource'), isFalse);
-      await speechToText!.listen(options: SpeechListenOptions(
-          androidAudioSource: true, onDevice: true));
+      await speechToText!.listen(
+          options:
+              SpeechListenOptions(androidAudioSource: true, onDevice: true));
       expect(args!['androidAudioSource'], isTrue);
       expect(args!['onDevice'], isTrue);
+      expect(args!.containsKey('noiseSuppression'), isFalse);
+      expect(args!.containsKey('echoCancellation'), isFalse);
+      final effects =
+          SpeechListenOptions(noiseSuppression: true, echoCancellation: true);
+      await speechToText!.listen(options: effects);
+      expect(args!.containsKey('noiseSuppression'), isFalse);
+      expect(args!.containsKey('echoCancellation'), isFalse);
+      final capture =
+          effects.copyWith(androidAudioSource: true, onDevice: true);
+      await speechToText!.listen(options: capture);
+      expect(args!['noiseSuppression'], isTrue);
+      expect(args!['echoCancellation'], isTrue);
+      await speechToText!
+          .listen(options: capture.copyWith(echoCancellation: false));
+      expect(args!['noiseSuppression'], isTrue);
+      expect(args!.containsKey('echoCancellation'), isFalse);
     });
     test('true if platform reports true', () async {
       expect(await speechToText?.listen(), isTrue);

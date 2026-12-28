@@ -70,6 +70,8 @@ class SpeechListenOptions {
   final bool preserveExistingAudioSession;
   final bool androidSegmentedSession;
   final bool androidAudioSource;
+  final bool noiseSuppression;
+  final bool echoCancellation;
   final bool webAudioSource;
 
   SpeechListenOptions({
@@ -171,6 +173,12 @@ class SpeechListenOptions {
     /// Experimental Android 13+ microphone PCM source; only for on-device recognition.
     this.androidAudioSource = false,
 
+    /// Best-effort noise suppression for supplied audio only.
+    this.noiseSuppression = false,
+
+    /// Best-effort acoustic echo cancellation for supplied audio only.
+    this.echoCancellation = false,
+
     /// Experimental desktop Chromium supplied microphone MediaStreamTrack.
     /// The recognition service can still end its session. No silent fallback.
     this.webAudioSource = false,
@@ -191,6 +199,8 @@ class SpeechListenOptions {
     bool? preserveExistingAudioSession,
     bool? androidSegmentedSession,
     bool? androidAudioSource,
+    bool? noiseSuppression,
+    bool? echoCancellation,
     bool? webAudioSource,
   }) {
     return SpeechListenOptions(
@@ -210,6 +220,8 @@ class SpeechListenOptions {
         androidSegmentedSession:
             androidSegmentedSession ?? this.androidSegmentedSession,
         androidAudioSource: androidAudioSource ?? this.androidAudioSource,
+        noiseSuppression: noiseSuppression ?? this.noiseSuppression,
+        echoCancellation: echoCancellation ?? this.echoCancellation,
         webAudioSource: webAudioSource ?? this.webAudioSource);
   }
 }

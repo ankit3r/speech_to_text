@@ -51,6 +51,31 @@ void main() {
   });
 
   group('listen', () {
+    test('silent supplied listen can be cancelled without leaking effects', () async {
+      await speech.initialize();
+      var results = 0;
+      await speech.listen(
+        onResult: (_) => results++,
+        listenOptions: SpeechListenOptions(
+          androidAudioSource: true,
+          onDevice: true,
+          noiseSuppression: true,
+          echoCancellation: true,
+          pauseFor: const Duration(seconds: 8),
+        ),
+      );
+      expect(testPlatform.lastOptions!.noiseSuppression, isTrue);
+      expect(testPlatform.lastOptions!.echoCancellation, isTrue);
+      expect(testPlatform.lastOptions!.pauseFor, const Duration(seconds: 8));
+      testPlatform.notifyListening();
+      await speech.cancel();
+      expect(testPlatform.cancelInvoked, isTrue);
+      expect(results, 0);
+      await speech.listen();
+      expect(testPlatform.lastOptions!.noiseSuppression, isFalse);
+      expect(testPlatform.lastOptions!.echoCancellation, isFalse);
+      await speech.stop();
+    });
     test('fails with exception if not initialized', () async {
       try {
         await speech.listen();
