@@ -51,6 +51,36 @@ void main() {
   });
 
   group('listen', () {
+    test('native Hindi auto-switch forwards locale and capture effects', () async {
+      await speech.initialize();
+      await speech.listen(
+        listenOptions: SpeechListenOptions(
+          hindiRecognitionMode: HindiRecognitionMode.hindiEnglishAutoSwitch,
+          androidAudioSource: true,
+          onDevice: true,
+          noiseSuppression: true,
+          echoCancellation: true,
+        ),
+      );
+      expect(testPlatform.listenLocale, 'hi-IN');
+      expect(testPlatform.lastOptions!.hindiRecognitionMode,
+          HindiRecognitionMode.hindiEnglishAutoSwitch);
+      expect(testPlatform.lastOptions!.noiseSuppression, isTrue);
+      expect(testPlatform.lastOptions!.echoCancellation, isTrue);
+      await speech.cancel();
+      await speech.listen(
+        listenOptions: SpeechListenOptions(
+          localeId: 'hi-Latn-IN',
+          hindiRecognitionMode: HindiRecognitionMode.hindiEnglishAutoSwitch,
+        ),
+      );
+      expect(testPlatform.listenLocale, 'hi-Latn-IN');
+      await speech.cancel();
+      await speech.listen();
+      expect(testPlatform.listenLocale, isNull);
+      await speech.cancel();
+    });
+
     test('silent supplied listen can be cancelled without leaking effects', () async {
       await speech.initialize();
       var results = 0;

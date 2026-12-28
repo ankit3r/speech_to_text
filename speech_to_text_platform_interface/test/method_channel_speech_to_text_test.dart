@@ -97,6 +97,44 @@ void main() {
     });
   });
   group('listen', () {
+    test('Hindi locale and Android switch hints are opt-in per session', () async {
+      Map? args;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(speechToText!.channel, (call) async {
+        args = call.arguments as Map;
+        return true;
+      });
+      await speechToText!.listen();
+      expect(args!.containsKey('localeId'), isFalse);
+      expect(args!.containsKey('androidHindiEnglishAutoSwitch'), isFalse);
+      final options =
+          SpeechListenOptions(hindiRecognitionMode: HindiRecognitionMode.nativeHindi);
+      await speechToText!.listen(options: options);
+      expect(args!['localeId'], 'hi-IN');
+      expect(args!.containsKey('androidHindiEnglishAutoSwitch'), isFalse);
+      final switching = options.copyWith(
+        hindiRecognitionMode: HindiRecognitionMode.hindiEnglishAutoSwitch,
+        androidAudioSource: true,
+        onDevice: true,
+        noiseSuppression: true,
+        echoCancellation: true,
+      );
+      await speechToText!.listen(options: switching);
+      expect(args!['localeId'], 'hi-IN');
+      expect(args!['androidHindiEnglishAutoSwitch'], isTrue);
+      expect(args!['noiseSuppression'], isTrue);
+      expect(args!['echoCancellation'], isTrue);
+      await speechToText!.listen(localeId: 'hi-Latn-IN', options: switching);
+      expect(args!['localeId'], 'hi-Latn-IN');
+      expect(args!.containsKey('androidHindiEnglishAutoSwitch'), isFalse);
+      await speechToText!.listen(localeId: 'en-IN', options: switching);
+      expect(args!['localeId'], 'en-IN');
+      expect(args!.containsKey('androidHindiEnglishAutoSwitch'), isFalse);
+      await speechToText!.listen();
+      expect(args!.containsKey('localeId'), isFalse);
+      expect(args!.containsKey('androidHindiEnglishAutoSwitch'), isFalse);
+    });
+
     test(
         'Android segmented session flag is absent by default and sent when enabled',
         () async {

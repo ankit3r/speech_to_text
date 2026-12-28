@@ -129,8 +129,13 @@ class MethodChannelSpeechToText extends SpeechToTextPlatform {
       "pauseFor": options?.pauseFor?.inMilliseconds ?? null,
       "listenFor": options?.listenFor?.inMilliseconds ?? null,
     };
-    if (null != (localeId ?? options?.localeId)) {
-      listenParams["localeId"] = (localeId ?? options?.localeId);
+    final effectiveLocale =
+        options?.recognitionLocale(overrideLocale: localeId) ?? localeId;
+    if (effectiveLocale != null) {
+      listenParams["localeId"] = effectiveLocale;
+    }
+    if (options?.requestHindiEnglishSwitch(overrideLocale: localeId) == true) {
+      listenParams["androidHindiEnglishAutoSwitch"] = true;
     }
     final phrases = options?.contextualPhrases;
     if (phrases != null && phrases.isNotEmpty) {

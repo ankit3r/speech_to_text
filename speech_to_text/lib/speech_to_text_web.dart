@@ -33,6 +33,7 @@ class SpeechToTextPlugin extends SpeechToTextPlatform {
   int _sourceGeneration = 0;
   bool _usingSuppliedAudio = false;
   bool _debugCapture = false;
+  bool _hindiModeLastSession = false;
 
   JSAny _captureConstraints(Set<String> requested) {
     if (requested.isEmpty) return true.toJS;
@@ -256,9 +257,18 @@ class SpeechToTextPlugin extends SpeechToTextPlatform {
     _webSpeech!.onresult = _onResult.toJS;
     _webSpeech!.interimResults = options?.partialResults ?? partialResults;
     _webSpeech!.continuous = options?.partialResults ?? partialResults;
-    if (null != localeId) {
-      _webSpeech!.lang = localeId;
+    final effectiveLocale =
+        options?.recognitionLocale(overrideLocale: localeId) ?? localeId;
+    if (effectiveLocale != null) {
+      _webSpeech!.lang = effectiveLocale.replaceAll('_', '-');
+    } else if (_hindiModeLastSession) {
+      // The browser recognizer survives across turns; do not retain the Hindi
+      // locale when the next session uses the default language.
+      _webSpeech!.lang = web.window.navigator.language;
     }
+    _hindiModeLastSession =
+        options?.hindiRecognitionMode != null &&
+        options?.hindiRecognitionMode != HindiRecognitionMode.disabled;
     _doneSent = false;
     _resultSent = false;
     _releaseSuppliedAudio();

@@ -9,7 +9,7 @@ import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text_platform_interface/speech_to_text_platform_interface.dart';
 export 'package:speech_to_text_platform_interface/speech_to_text_platform_interface.dart'
-    show ListenMode, SpeechConfigOption, SpeechListenOptions;
+    show HindiRecognitionMode, ListenMode, SpeechConfigOption, SpeechListenOptions;
 
 /// A single locale with a [name], localized to the current system locale,
 /// and a [localeId] which can be used in the [SpeechToText.listen] method to choose a
@@ -526,7 +526,7 @@ class SpeechToText {
     }
     try {
       var started = await SpeechToTextPlatform.instance
-          .listen(localeId: usedOptions.localeId, options: usedOptions);
+          .listen(localeId: usedOptions.recognitionLocale(), options: usedOptions);
       if (started) {
         _listenStartedAt = clock.now().millisecondsSinceEpoch;
         _lastSpeechEventAt = _listenStartedAt;

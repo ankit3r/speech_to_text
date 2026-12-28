@@ -134,6 +134,7 @@ public class SpeechToTextPlugin :
     private var audioSource: AudioSourcePump? = null
     private var listeningGeneration = 0L
     private var previousSegmentedRequested = false
+    private var previousHindiEnglishAutoSwitch = false
     private var lastFinalTime: Long = 0
     private var speechStartTime: Long = 0
     private var minRms: Float = 1000.0F
@@ -249,7 +250,8 @@ public class SpeechToTextPlugin :
                         contextualPhrases, call.argument<Boolean>("androidSegmentedSession") == true,
                         call.argument<Boolean>("androidAudioSource") == true,
                         call.argument<Boolean>("noiseSuppression") == true,
-                        call.argument<Boolean>("echoCancellation") == true)
+                        call.argument<Boolean>("echoCancellation") == true,
+                        call.argument<Boolean>("androidHindiEnglishAutoSwitch") == true)
                 }
                 "stop" -> stopListening(result)
                 "cancel" -> cancelListening(result)
@@ -338,7 +340,7 @@ public class SpeechToTextPlugin :
     private fun startListening(result: Result, languageTag: String, partialResults: Boolean,
                                listenModeIndex: Int, onDevice: Boolean, pauseFor: Int?,
                                contextualPhrases: List<String>?, segmented: Boolean, suppliedAudio: Boolean,
-                               noiseSuppression: Boolean, echoCancellation: Boolean) {
+                               noiseSuppression: Boolean, echoCancellation: Boolean, hindiEnglishAutoSwitch: Boolean) {
         if (sdkVersionTooLow() || isNotInitialized() || isListening()) {
             result.success(false)
             return
@@ -371,7 +373,7 @@ public class SpeechToTextPlugin :
         debugLog("Start listening")
 
         optionallyStartBluetooth()
-        setupRecognizerIntent(languageTag, partialResults, listenMode, onDevice, pauseFor, contextualPhrases )
+        setupRecognizerIntent(languageTag, partialResults, listenMode, onDevice, pauseFor, contextualPhrases, hindiEnglishAutoSwitch)
         val sourceGeneration = listeningGeneration
         val requestedPump = audioSource
         handler.post {
@@ -804,19 +806,21 @@ public class SpeechToTextPlugin :
         debugLog("after setup intent")
     }
 
-    private fun setupRecognizerIntent(languageTag: String, partialResults: Boolean, listenMode: ListenMode, onDevice: Boolean, pauseFor: Int?, contextualPhrases: List<String>? ) {
+    private fun setupRecognizerIntent(languageTag: String, partialResults: Boolean, listenMode: ListenMode, onDevice: Boolean, pauseFor: Int?, contextualPhrases: List<String>?, hindiEnglishAutoSwitch: Boolean = false) {
         debugLog("setupRecognizerIntent")
         if (previousRecognizerLang == null ||
                 previousRecognizerLang != languageTag ||
                 partialResults != previousPartialResults || previousListenMode != listenMode ||
                 previousPauseFor != pauseFor ||
-                previousContextualPhrases != contextualPhrases || previousSegmentedRequested != segmentedRequested ) {
+                previousContextualPhrases != contextualPhrases || previousSegmentedRequested != segmentedRequested ||
+                previousHindiEnglishAutoSwitch != hindiEnglishAutoSwitch ) {
             previousRecognizerLang = languageTag;
             previousPartialResults = partialResults
             previousListenMode = listenMode
             previousPauseFor = pauseFor
             previousContextualPhrases = contextualPhrases
             previousSegmentedRequested = segmentedRequested
+            previousHindiEnglishAutoSwitch = hindiEnglishAutoSwitch
             handler.post {
                 run {
                     recognizerIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -836,9 +840,19 @@ public class SpeechToTextPlugin :
                         debugLog("put package")
                         putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, partialResults)
                         debugLog("put partial")
-                        if (languageTag != Locale.getDefault().toLanguageTag()) {
+                        if (languageTag != Locale.getDefault().toLanguageTag() || languageTag.equals("hi-IN", ignoreCase = true)) {
                             putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag);
                             debugLog("put languageTag")
+                        }
+                        // Automatic switching was introduced in Android 14.
+                        // The engine may ignore this request. Both language models
+                        // need to be available; do not enable a network fallback
+                        // or transliterate recognition results.
+                        if (hindiEnglishAutoSwitch && languageTag.equals("hi-IN", ignoreCase = true) &&
+                            Build.VERSION.SDK_INT >= 34) {
+                            putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, RecognizerIntent.LANGUAGE_SWITCH_BALANCED)
+                            putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES,
+                                arrayListOf("hi-IN", "en-IN"))
                         }
                         if ( onDevice ) {
                             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, onDevice );

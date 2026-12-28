@@ -114,3 +114,58 @@ This gate only addresses self-playback. Compare B/D and C/E separately.
 * Report per-device paired deltas against A, including unchanged settings.
   Reject regressions in quiet entity accuracy, clipping or unintended capture.
   Do not infer improved recognition from effect flags or mock tests.
+
+
+## Native Hindi recognition and optional language switching
+
+The personal-use branch combines the existing capture effects experiment with
+an opt-in recognition-language preference. Nothing changes for apps that leave
+the option disabled.
+
+```dart
+await speech.listen(
+  listenOptions: SpeechListenOptions(
+    hindiRecognitionMode: HindiRecognitionMode.hindiEnglishAutoSwitch,
+    // Enable these only if you explicitly want offline supplied-mic capture:
+    androidAudioSource: true,
+    onDevice: true,
+    noiseSuppression: true,
+    echoCancellation: true,
+  ),
+  onResult: (result) {
+    print(result.recognizedWords);
+  },
+);
+```
+
+* Use `HindiRecognitionMode.nativeHindi` for fixed Hindi. It requests the
+  `hi-IN` recognizer, which normally returns Devanagari, rather than a
+  Roman-Hindi locale. `hindiEnglishAutoSwitch` requests Android 14/API 34+
+  balanced automatic switching only between `hi-IN` and `en-IN`.
+* API 33 and older, iOS, and browsers use fixed Hindi; they do not get
+  automatic switching from this option. Existing explicit English and
+  `hi-Latn-IN` locale selections are left intact. Other platforms follow
+  their existing locale support.
+* Android speech recognizer implementations may ignore language switching.
+  Both language models must be installed/available; the engine can report
+  an error if switching fails. No model is downloaded or network recognition
+  silently enabled by this feature.
+* Script and code-switch quality depend on the installed recognizer and its
+  language models. The package requests native Hindi but does not translate,
+  guess a script, or mutate partial/final recognition output. A device test
+  must verify actual Devanagari/English text; do not treat a flag or successful
+  compile as proof of recognition quality.
+
+Android API behavior:
+https://developer.android.com/reference/android/speech/RecognizerIntent#EXTRA_ENABLE_LANGUAGE_SWITCH
+
+Manual verification (not a recording of existing private speech):
+1. Android 14+ with Hindi and English recognition models available, choose
+   nativeHindi, say "आज खाना तैयार है", and inspect the exact returned text.
+2. Choose hindiEnglishAutoSwitch; say Hindi, English, and a mixed phrase,
+   check actual output and completion timing; compare fixed Hindi.
+3. Stop, switch explicitly to English or hi-Latn-IN if available, then disable
+   the option; confirm no leaked language-switch request.
+4. Repeat with noise suppression/echo cancellation opt-in and baseline;
+   compare a clean script, fan/babble noise, and long pauses. This does not
+   imply that background speakers can be perfectly isolated.

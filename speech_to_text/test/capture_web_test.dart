@@ -11,6 +11,37 @@ import 'package:speech_to_text_platform_interface/speech_to_text_platform_interf
 import 'package:web/web.dart' as web;
 
 void main() {
+  test('web Hindi mode sets fixed hi-IN, then restores default language',
+      () async {
+    final recognition = web.window
+        .getProperty<JSObject>('webkitSpeechRecognition'.toJS)
+        .getProperty<JSObject>('prototype'.toJS);
+    final originalStart = recognition.getProperty<JSAny?>('start'.toJS);
+    final originalAbort = recognition.getProperty<JSAny?>('abort'.toJS);
+    String? language;
+    // A JS function captures its receiver without starting the microphone.
+    final capture = ((JSObject self) {
+      language = self.getProperty<JSString>('lang'.toJS).toDart;
+    }).toJSCaptureThis;
+    recognition.setProperty('start'.toJS, capture);
+    recognition.setProperty('abort'.toJS, (() {}).toJS);
+    addTearDown(() {
+      recognition.setProperty('start'.toJS, originalStart);
+      recognition.setProperty('abort'.toJS, originalAbort);
+    });
+
+    final plugin = SpeechToTextPlugin();
+    expect(await plugin.initialize(), isTrue);
+    expect(await plugin.listen(options: SpeechListenOptions(
+      hindiRecognitionMode: HindiRecognitionMode.hindiEnglishAutoSwitch,
+    )), isTrue);
+    expect(language, 'hi-IN');
+    await plugin.cancel();
+    expect(await plugin.listen(), isTrue);
+    expect(language, web.window.navigator.language);
+    await plugin.cancel();
+  });
+
   test(
     'supplied track preferences, silence, cancellation and denial',
     () async {

@@ -50,6 +50,21 @@ enum ListenMode {
   confirmation,
 }
 
+/// Opt-in Hindi recognition preferences. These request locale/model selection
+/// from the recognizer; they never transliterate or rewrite its output.
+enum HindiRecognitionMode {
+  /// Use the existing system or explicitly selected locale.
+  disabled,
+
+  /// Prefer the Hindi (India) recognizer, which normally emits Devanagari.
+  nativeHindi,
+
+  /// Prefer Hindi (India) and request Hindi/English switching on Android 14+.
+  /// Other platforms use fixed Hindi. The recognition engine may ignore the
+  /// switching hint or return different script output.
+  hindiEnglishAutoSwitch,
+}
+
 /// Options for the [listen] method. Previously options were provided as
 /// separate parameters to listen however as the number of options grew
 /// this became unwieldy. The options are now provided as a single object
@@ -73,6 +88,7 @@ class SpeechListenOptions {
   final bool noiseSuppression;
   final bool echoCancellation;
   final bool webAudioSource;
+  final HindiRecognitionMode hindiRecognitionMode;
 
   SpeechListenOptions({
     /// If true the listen session will automatically be canceled on a permanent error.
@@ -182,7 +198,31 @@ class SpeechListenOptions {
     /// Experimental desktop Chromium supplied microphone MediaStreamTrack.
     /// The recognition service can still end its session. No silent fallback.
     this.webAudioSource = false,
+
+    /// Request native Hindi rather than Roman Hindi by choosing Hindi (India).
+    /// Explicit non-Hindi or Latin-script Hindi locale choices remain intact.
+    /// Android 14+ can optionally switch between hi-IN and en-IN if the
+    /// recognizer supports it and both language models are available.
+    this.hindiRecognitionMode = HindiRecognitionMode.disabled,
   });
+
+  /// Resolve a locale for a specific listening call without changing the
+  /// caller's stored locale preference. Explicit English and hi-Latn are
+  /// preserved even when native Hindi mode has been enabled.
+  String? recognitionLocale({String? overrideLocale}) {
+    final locale = overrideLocale ?? localeId;
+    if (hindiRecognitionMode == HindiRecognitionMode.disabled) return locale;
+    if (locale == null || locale.isEmpty) return 'hi-IN';
+    final parts = locale.replaceAll('_', '-').toLowerCase().split('-');
+    if (parts.first == 'hi' && !parts.contains('latn')) return 'hi-IN';
+    return locale;
+  }
+
+  /// Android-only hint; explicitly selected English and Roman Hindi are not
+  /// overridden. Other platform implementations can ignore this option.
+  bool requestHindiEnglishSwitch({String? overrideLocale}) =>
+      hindiRecognitionMode == HindiRecognitionMode.hindiEnglishAutoSwitch &&
+      recognitionLocale(overrideLocale: overrideLocale) == 'hi-IN';
 
   SpeechListenOptions copyWith({
     bool? cancelOnError,
@@ -202,6 +242,7 @@ class SpeechListenOptions {
     bool? noiseSuppression,
     bool? echoCancellation,
     bool? webAudioSource,
+    HindiRecognitionMode? hindiRecognitionMode,
   }) {
     return SpeechListenOptions(
         cancelOnError: cancelOnError ?? this.cancelOnError,
@@ -222,7 +263,8 @@ class SpeechListenOptions {
         androidAudioSource: androidAudioSource ?? this.androidAudioSource,
         noiseSuppression: noiseSuppression ?? this.noiseSuppression,
         echoCancellation: echoCancellation ?? this.echoCancellation,
-        webAudioSource: webAudioSource ?? this.webAudioSource);
+        webAudioSource: webAudioSource ?? this.webAudioSource,
+        hindiRecognitionMode: hindiRecognitionMode ?? this.hindiRecognitionMode);
   }
 }
 

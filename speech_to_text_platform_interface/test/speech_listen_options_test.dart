@@ -2,6 +2,36 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:speech_to_text_platform_interface/speech_to_text_platform_interface.dart';
 
 void main() {
+  group('native Hindi mode', () {
+    test('disabled preserves the original locale', () {
+      expect(SpeechListenOptions().recognitionLocale(), isNull);
+      expect(SpeechListenOptions(localeId: 'hi_Latn_IN').recognitionLocale(),
+          'hi_Latn_IN');
+      expect(SpeechListenOptions().requestHindiEnglishSwitch(), isFalse);
+    });
+    test('native Hindi resolves default and Devanagari to hi-IN', () {
+      final options =
+          SpeechListenOptions(hindiRecognitionMode: HindiRecognitionMode.nativeHindi);
+      expect(options.recognitionLocale(), 'hi-IN');
+      expect(options.recognitionLocale(overrideLocale: 'hi_Deva_IN'), 'hi-IN');
+      expect(options.requestHindiEnglishSwitch(), isFalse);
+      expect(options.copyWith(onDevice: true).hindiRecognitionMode,
+          HindiRecognitionMode.nativeHindi);
+      expect(options.copyWith(hindiRecognitionMode: HindiRecognitionMode.disabled)
+          .recognitionLocale(), isNull);
+    });
+    test('auto switch preserves explicit Roman Hindi and English', () {
+      final options = SpeechListenOptions(
+          hindiRecognitionMode: HindiRecognitionMode.hindiEnglishAutoSwitch);
+      expect(options.recognitionLocale(), 'hi-IN');
+      expect(options.requestHindiEnglishSwitch(), isTrue);
+      for (final locale in ['hi-Latn-IN', 'hi_Latn_IN', 'en-IN', 'en_US']) {
+        expect(options.recognitionLocale(overrideLocale: locale), locale);
+        expect(options.requestHindiEnglishSwitch(overrideLocale: locale), isFalse);
+      }
+    });
+  });
+
   test(
       'segmented Android listening is explicitly opt-in and preserved by copyWith',
       () {
